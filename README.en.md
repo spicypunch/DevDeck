@@ -1,121 +1,153 @@
-# DevDeck
+<p align="center"><img src="docs/icon.png" width="96" alt=""></p>
+<h1 align="center">DevDeck</h1>
+<p align="center">
+  <b>Build · Logs · Capture · Git</b> in one lightweight Mac window,<br>
+  without opening Android Studio
+</p>
+<p align="center"><a href="README.md">한국어</a> · <b>English</b></p>
 
-[한국어](README.md) · **English**
+![An app built and installed on a device from DevDeck](docs/build.png)
 
-A lightweight native macOS app for the few things I still opened Android Studio for: **build and run, device logs, screenshots, screen recordings and Git**. Android, iOS and Flutter, in one window.
+## At a glance
 
-![A failed build, with Copy errors](docs/build.jpg)
+| Feature | What you can do |
+|---|---|
+| **Build and run** | Pick a device and a configuration, then install and launch |
+| **Logs** | Filter by app, level and text |
+| **Capture** | Save screenshots and recordings, or copy them to the clipboard |
+| **Git** | Commit, branch, merge and resolve conflicts |
+| **Pinned projects** | Keep the ones you use most at the top |
+
+Works with Android, iOS and Flutter projects. The app's interface is in Korean only for now.
 
 ## Why I made this
 
-Most of my code is written with AI tools now, so I rarely need an IDE's editor. I still kept Android Studio open all day, just to:
+Most of my code is written with AI tools now, so I rarely use an IDE's editor. I still kept Android Studio open all day to read logs, take screenshots and switch branches.
 
-- read Android and iOS logs
-- take a screenshot or recording, then save it or copy it to the clipboard
-- see changed files, check out branches and merge
-- press Run
-
-That is a lot of memory for a small set of features. On my machine (an Apple silicon Mac with 16 GB of RAM), measured at the same time with `footprint`:
+That was a lot of memory for so little.
 
 | | Memory |
 |---|---|
 | Android Studio | about 2.9 GB |
-| DevDeck | about 110 MB |
+| **DevDeck** | **about 110 MB** |
 
-These are single measurements, not a benchmark. Gradle, emulators and simulators still use their own memory.
+<sub>Single measurements taken at the same time with <code>footprint</code> on an Apple silicon Mac with 16 GB of RAM. Gradle and Xcode use their own memory while building.</sub>
 
 ## Features
 
-**Build and run**
+### Logs
 
-- Reads the run configurations you already have, so there is nothing to set up:
-  - Android: Gradle configurations saved by Android Studio (`.run`, `.idea`). Without any, it offers `installDebug` and can ask Gradle for every variant
-  - iOS: Xcode schemes, including their build configuration
-  - Flutter: saved configurations with their `--dart-define` and flavor, plus debug, profile and release modes
-- Pick a device and a configuration. The last choice is remembered per project and platform
-- Builds, installs, launches, then opens that device's logs
-- Hot reload and hot restart for Flutter
-- Shortcuts: ⌘R to run or hot reload, ⇧⌘R to hot restart, ⌘. to stop
-- **오류 복사** (Copy errors) copies just the failing lines, ready to paste into an AI tool
-
-**Logs**
+![Logs](docs/logs.png)
 
 - Android devices and emulators, USB-connected iPhones, and iOS simulators
-- Filter by app, level and text. Separate words with spaces to require all of them, use `-word` to exclude, and `tag:name` to match tags
-- Unpacks [Kermit](https://github.com/touchlab/Kermit) `println` output (`Debug: (Tag) message`) into its real level and tag
-- Shows `println` output on iOS by launching the app attached to a console
-- Keeps the latest 50,000 lines on screen and writes the full log to a file
+- In search, `-word` excludes and `tag:name` matches tags
+- Shows `println` output on iOS too
+- Keeps the latest 50,000 lines on screen and saves the full log to a file
 
-![Logs](docs/logs.jpg)
+### Screenshots and recordings
 
-**Screenshots and recordings**
+![Preview a screenshot, then save or copy it](docs/capture.png)
 
-- Works on Android, iPhone and the iOS simulator at native resolution
+- Captures and records the device screen at native resolution
 - Preview, then save or copy to the clipboard
-- Android recordings can run past the 3-minute `screenrecord` limit and keep real time even when the screen is still
+- Android recordings can run past the usual 3-minute limit
 
-**Project list**
+### Git
 
-- Pin the projects you open most to the top, and drag to reorder. Unpinning puts a project back where it was
+![Changed files and their diff](docs/git.png)
 
-**Git**
+- Review diffs, stage by file and commit
+- Fetch, pull and push
+- Create, check out, merge and delete branches
+- Resolve conflicts by choosing a side
+- Stash changes and revert commits
 
-- Changed files, diffs, staging by file, commit, amend
-- Fetch, pull (fast-forward, merge or rebase) and push
-- Check out, create, merge and delete branches
-- Resolve conflicts by choosing a side, or continue or abort the merge
-- Stash, history and revert commits
+### Build and run
 
-![Git: resolving a merge conflict](docs/git.jpg)
+- Reads the run configurations already saved by Android Studio and Xcode
+- Opens the device's logs once the app is running
+- Hot reload and hot restart for Flutter
+- **오류 복사** (Copy errors) copies just the failing lines, ready to paste into an AI tool
 
-## Requirements
+| Shortcut | Action |
+|---|---|
+| ⌘R | Run, or hot reload while a Flutter app is running |
+| ⇧⌘R | Hot restart |
+| ⌘. | Stop |
 
-- macOS 14 or later
-- Xcode, to build the app and for iOS features
-- Android SDK for Android. Building also needs a JDK; when `JAVA_HOME` is not set, DevDeck picks an installed one that your Gradle version supports, starting with the one inside Android Studio
-- Flutter SDK for Flutter projects
-- [libimobiledevice](https://libimobiledevice.org) for iPhones: `brew install libimobiledevice`
+<details>
+<summary>Which configurations are read</summary>
+
+<br>
+
+| Project | Source |
+|---|---|
+| Android | Gradle configurations saved in `.run` and `.idea`, or `installDebug` if there are none |
+| iOS | Xcode schemes and their build configuration |
+| Flutter | `--dart-define` and flavor from saved configurations |
+
+For Android, **안드로이드 빌드 종류 모두 불러오기** (Load all Android variants) in the ••• menu adds the remaining variants.
+
+</details>
 
 ## Install
 
-There is no prebuilt download yet. Build it from source:
+There is no prebuilt download yet. This builds from source and installs to `/Applications`:
 
 ```bash
 git clone https://github.com/spicypunch/DevDeck.git
 cd DevDeck
-./scripts/build-app.sh
-open dist/DevDeck.app
+./scripts/build-app.sh --install
 ```
 
-Add `--install` to also copy the app to `/Applications`. The script signs with your Apple Development certificate if you have one, and falls back to ad-hoc signing.
+**Requirements**
 
-`adb` is looked up in `$ANDROID_HOME`, `~/Library/Android/sdk`, then Homebrew.
+| For | You need |
+|---|---|
+| Everything | macOS 14 or later, Xcode |
+| Android | Android SDK, plus a JDK to build |
+| iPhone | `brew install libimobiledevice` |
+| Flutter | Flutter SDK |
 
 ## Good to know
 
-- The app's interface is in Korean only for now.
-- iOS `println` output never reaches the system log. Press **앱 실행 + println** (Launch app + println) to restart the app with a console attached.
-- Building runs `gradlew`, `xcodebuild` and `flutter run`, so it uses as much memory as those tools do. One project builds at a time, and **Gradle 끄기** (Stop Gradle) in the ••• menu frees Gradle's memory afterwards.
 - There is no debugger. Use Android Studio or Xcode for breakpoints and profiling.
 - Running on an iPhone needs signing already set up in Xcode.
-- iPhone capture uses the same path as QuickTime. macOS asks for camera permission, and the status bar always shows 9:41.
+- Full logs stay in `~/Library/Caches/DevDeck/Logs` for 3 days. Be careful when sharing them.
+
+<details>
+<summary>More details</summary>
+
+<br>
+
+**Building**
+- One project builds at a time. **Gradle 끄기** (Stop Gradle) in the ••• menu frees its memory afterwards.
+- When `JAVA_HOME` is not set, DevDeck picks an installed JDK that your Gradle version supports.
+- `adb` is looked up in `$ANDROID_HOME`, `~/Library/Android/sdk`, then Homebrew.
+
+**iPhone**
+- `println` output never reaches the system log. Press **앱 실행 + println** (Launch app + println) to restart the app and see it.
+- macOS asks for camera permission to capture. The status bar always shows 9:41.
 - If two connected iPhones have the same name, connect only one of them to capture.
-- Full logs stay in `~/Library/Caches/DevDeck/Logs` for 3 days. They contain whatever your app logs, so be careful when sharing them.
+
+**Logs**
+- [Kermit](https://github.com/touchlab/Kermit) `println` output is shown with its real level and tag.
+
+**Git**
 - Discarding a change moves the current file to the Trash first.
 - Force push and force-deleting unmerged branches are left out on purpose.
+
+**Network and signing**
 - DevDeck makes no network requests of its own. Only the Git commands and builds you run do.
+- The build script signs with your Apple Development certificate if you have one, and ad hoc otherwise.
+
+</details>
 
 ## Development
 
 Written in Swift with SwiftUI and AppKit, with no third-party Swift packages.
 
 ```bash
-swift test                                          # run configurations, log parsing, and Git in temporary repositories
+swift test                                          # basic tests
 DEVDECK_DEVICES=1 swift test --filter DeviceTests   # records from connected devices
 ```
-
-| Path | Contents |
-|---|---|
-| `Sources/DevDeckCore` | Processes, builds, log parsing, devices, capture, Git |
-| `Sources/DevDeck` | The app's interface |
-| `Tests` | Tests |
