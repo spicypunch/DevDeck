@@ -4,6 +4,7 @@ import SwiftUI
 struct LogView: View {
     @ObservedObject var session: LogSession
     @ObservedObject var capture: CaptureModel
+    @ObservedObject var app: AppModel
     @State private var confirmLaunch = false
     @FocusState private var searching: Bool
 
@@ -104,6 +105,12 @@ struct LogView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItemGroup {
+            if let path = app.lastBuild[session.device.id] {
+                Button { app.rebuild(session.device) } label: { Label("다시 빌드", systemImage: "hammer") }
+                    .keyboardShortcut("r").help("\((path as NSString).lastPathComponent) 다시 빌드해서 실행 (⌘R)")
+            }
+        }
         ToolbarItemGroup {
             Button { session.paused.toggle() } label: {
                 Label(session.paused ? "이어 보기" : "일시정지", systemImage: session.paused ? "play" : "pause")

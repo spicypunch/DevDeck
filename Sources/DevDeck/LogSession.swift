@@ -64,6 +64,21 @@ final class LogSession: ObservableObject {
         start()
     }
 
+    /// 방금 설치한 앱으로 바꿔 보여 준다.
+    func show(app id: String, launch: Bool) async {
+        UserDefaults.standard.set(id, forKey: defaultsKey)
+        Task { await Capture.prepare(device) }
+        await reloadApps()
+        guard let a = apps.first(where: { $0.id == id }) else { note = "설치한 앱을 목록에서 찾지 못했습니다."; return }
+        if launch || a != app || !running {
+            app = a
+            // 기기는 쌓인 로그를 처음부터 훑어 10초쯤 걸리기도 한다. 방금 켠 앱이라 최근 것만 받으면 된다.
+            lastLogcatTime = String(format: "%.3f", Date().timeIntervalSince1970 - 60)
+            clear()
+            start(console: launch)
+        }
+    }
+
     func reloadApps() async {
         loadingApps = true
         apps = await DeviceLister.apps(on: device)
@@ -96,6 +111,7 @@ final class LogSession: ObservableObject {
                 // -T 개수는 앱 필터보다 먼저 적용돼, 앱을 골랐을 때는 기기에 남은 로그를 모두 받는다.
                 if let t = lastLogcatTime { args += ["-T", t] } else if app == nil { args += ["-T", "3000"] }
                 try launch(adb, args, LogParser(.logcat))
+                if app != nil, lastLogcatTime == nil { showReading() }
             case .iphone:
                 if Tools.idevicesyslog != nil {
                     try launchSyslog()
@@ -119,6 +135,18 @@ final class LogSession: ObservableObject {
         } catch {
             stopStreams()
             note = error.localizedDescription
+        }
+    }
+
+    /// 앱을 고르면 기기가 지난 로그를 훑는 동안 화면이 비어 있어, 멈춘 것처럼 보이지 않게 알린다.
+    private static let reading = "기기에 쌓인 로그를 읽는 중입니다…"
+    private func showReading() {
+        note = Self.reading
+        let gen = generation
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(15))
+            guard let self, self.generation == gen, self.note == Self.reading else { return }
+            self.note = ""
         }
     }
 
@@ -191,6 +219,7 @@ final class LogSession: ObservableObject {
         guard !paused else { return }
         var new = inbox.take()
         guard !new.isEmpty else { return }
+        if note == Self.reading { note = "" }
         for i in new.indices { new[i].id = nextID; nextID += 1 }
         if device.platform == .android, let t = new.last(where: { !$0.pid.isEmpty })?.time {
             lastLogcatTime = "\(Calendar.current.component(.year, from: Date()))-\(t)"

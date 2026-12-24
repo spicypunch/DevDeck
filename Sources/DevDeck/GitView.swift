@@ -3,8 +3,7 @@ import SwiftUI
 
 struct GitView: View {
     @ObservedObject var model: GitModel
-    private enum Tab: String, CaseIterable { case changes = "변경", history = "기록", branches = "브랜치", stash = "임시 보관" }
-    @State private var tab = Tab.changes
+    let app: AppModel
     @State private var ask: Ask?
     @State private var naming: Naming?
     @State private var name = ""
@@ -29,11 +28,12 @@ struct GitView: View {
             Divider()
             if let op = model.status.operation { operationBar(op); Divider() }
             Group {
-                switch tab {
+                switch model.tab {
                 case .changes: changes
                 case .history: history
                 case .branches: branches
                 case .stash: stashes
+                case .build: BuildView(model: app.build(repo.path), app: app)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -48,7 +48,7 @@ struct GitView: View {
                 if NSApp.isActive, model.busy == nil { await model.refresh() }
             }
         }
-        .onChange(of: model.status.conflicts.count) { old, new in if old == 0, new > 0 { tab = .changes } }
+        .onChange(of: model.status.conflicts.count) { old, new in if old == 0, new > 0 { model.tab = .changes } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await model.refresh() }
         }
@@ -69,13 +69,13 @@ struct GitView: View {
                 }
                 Divider()
                 Button("새 브랜치…") { name = ""; naming = .branch(from: nil) }
-                Button("모든 브랜치 보기") { tab = .branches }
+                Button("모든 브랜치 보기") { model.tab = .branches }
             } label: { Label(model.status.branch.isEmpty ? "…" : model.status.branch, systemImage: "arrow.triangle.branch") }
                 .fixedSize().help("브랜치 바꾸기")
             if model.status.ahead > 0 { Text("↑\(model.status.ahead)").help("푸시할 커밋") }
             if model.status.behind > 0 { Text("↓\(model.status.behind)").help("받을 커밋") }
-            Picker("", selection: $tab) {
-                ForEach(Tab.allCases, id: \.self) { t in
+            Picker("", selection: $model.tab) {
+                ForEach(GitModel.Tab.allCases, id: \.self) { t in
                     Text(t == .changes && !model.status.files.isEmpty ? "변경 \(model.status.files.count)" : t.rawValue).tag(t)
                 }
             }

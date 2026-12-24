@@ -45,6 +45,62 @@ public enum Tools {
         env["LANG"] = env["LANG"] ?? "en_US.UTF-8"
         return env
     }()
+
+    /// Gradle은 JDK가 필요하다. JAVA_HOME이 없으면 프로젝트의 Gradle 버전이 지원하는 것을 골라 준다.
+    /// 안드로이드 스튜디오에 든 JDK는 스튜디오를 올릴 때마다 새로워져, 예전 Gradle에서는 켜지지도 않는다.
+    public static func buildEnvironment(for dir: String) -> [String: String] {
+        var env: [String: String] = [:]
+        if environment["JAVA_HOME"] == nil, let home = pickJDK(jdks, max: maxJava(gradle: gradleVersion(near: dir))) {
+            env["JAVA_HOME"] = home
+        }
+        let sdk = NSHomeDirectory() + "/Library/Android/sdk"
+        if environment["ANDROID_HOME"] == nil, FileManager.default.fileExists(atPath: sdk) { env["ANDROID_HOME"] = sdk }
+        return env
+    }
+
+    /// 앞에 있을수록 먼저 쓴다. 스튜디오에 든 것이 첫 번째.
+    static let jdks: [(home: String, major: Int)] = {
+        let fm = FileManager.default
+        var homes = ["/Applications/Android Studio.app/Contents/jbr/Contents/Home"]
+        for base in ["/Library/Java/JavaVirtualMachines", NSHomeDirectory() + "/Library/Java/JavaVirtualMachines", NSHomeDirectory() + "/.gradle/jdks"] {
+            for name in ((try? fm.contentsOfDirectory(atPath: base)) ?? []).sorted() {
+                homes.append("\(base)/\(name)/Contents/Home")
+                for sub in (try? fm.contentsOfDirectory(atPath: "\(base)/\(name)")) ?? [] { homes.append("\(base)/\(name)/\(sub)/Contents/Home") }
+            }
+        }
+        return homes.compactMap { home in
+            guard fm.isExecutableFile(atPath: home + "/bin/java"),
+                  let release = try? String(contentsOfFile: home + "/release", encoding: .utf8),
+                  let line = release.split(separator: "\n").first(where: { $0.hasPrefix("JAVA_VERSION=") }),
+                  let major = Int(line.dropFirst(13).drop { $0 == "\"" }.prefix { $0.isNumber }) else { return nil }
+            return (home, major)
+        }
+    }()
+
+    static func pickJDK(_ all: [(home: String, major: Int)], max: Int) -> String? {
+        if let first = all.first, first.major <= max { return first.home }
+        return (all.filter { $0.major <= max }.max { $0.major < $1.major } ?? all.first)?.home
+    }
+
+    /// Gradle 문서의 호환 표에서, 그 버전이 돌아가는 가장 높은 자바.
+    static func maxJava(gradle: String?) -> Int {
+        guard let v = gradle?.split(separator: ".").map({ Int($0.prefix { $0.isNumber }) ?? 0 }), let major = v.first else { return .max }
+        let minor = v.count > 1 ? v[1] : 0
+        let table = [(9, 1, Int.max), (8, 14, 24), (8, 10, 23), (8, 8, 22), (8, 5, 21), (8, 3, 20), (7, 6, 19), (7, 5, 18), (7, 3, 17), (7, 0, 16)]
+        return table.first { (major, minor) >= ($0.0, $0.1) }?.2 ?? 11
+    }
+
+    static func gradleVersion(near dir: String) -> String? {
+        var url = URL(fileURLWithPath: dir)
+        for _ in 0..<4 {
+            for sub in ["", "android/"] {
+                if let t = try? String(contentsOf: url.appendingPathComponent(sub + "gradle/wrapper/gradle-wrapper.properties"), encoding: .utf8),
+                   let r = t.range(of: #"gradle-[0-9.]+"#, options: .regularExpression) { return String(t[r].dropFirst(7)) }
+            }
+            url.deleteLastPathComponent()
+        }
+        return nil
+    }
 }
 
 public struct ProcResult: Sendable {
@@ -138,14 +194,17 @@ public final class StreamProcess: @unchecked Sendable {
     private let process = Process()
     private let queue = DispatchQueue(label: "devdeck.stream")
     private var splitter = LineSplitter()
-    private let started = Date()
+    private let input: Pipe?
 
-    public init(_ exe: String, _ args: [String], onLines: @escaping ([String]) -> Void,
+    public init(_ exe: String, _ args: [String], cwd: String? = nil, env: [String: String] = [:], interactive: Bool = false,
+                onLines: @escaping ([String]) -> Void,
                 onExit: @escaping (Int32) -> Void) throws {
         process.executableURL = URL(fileURLWithPath: exe)
         process.arguments = args
-        process.environment = Tools.environment
-        process.standardInput = FileHandle.nullDevice
+        process.environment = Tools.environment.merging(env) { $1 }
+        if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
+        input = interactive ? Pipe() : nil
+        process.standardInput = input ?? FileHandle.nullDevice
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
@@ -179,6 +238,7 @@ public final class StreamProcess: @unchecked Sendable {
     }
 
     public var isRunning: Bool { process.isRunning }
+    public func send(_ s: String) { if process.isRunning { try? input?.fileHandleForWriting.write(contentsOf: Data(s.utf8)) } }
     public func interrupt() { if process.isRunning { process.interrupt() } }
     public func stop() { if process.isRunning { process.terminate() } }
     /// devicectl은 받은 종료 신호를 앱에도 넘긴다. 앱은 살려 두고 로그 연결만 끊을 때 쓴다.

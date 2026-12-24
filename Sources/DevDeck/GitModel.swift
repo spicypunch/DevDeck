@@ -3,7 +3,10 @@ import SwiftUI
 
 @MainActor
 final class GitModel: ObservableObject {
+    enum Tab: String, CaseIterable { case changes = "변경", history = "기록", branches = "브랜치", stash = "임시 보관", build = "빌드" }
     let repo: GitRepo
+    /// 기기 로그를 보고 돌아와도 보던 탭이 남는다.
+    @Published var tab = Tab.changes
     @Published private(set) var status = RepoStatus()
     @Published private(set) var loaded = false
     @Published private(set) var branches: [Branch] = []
